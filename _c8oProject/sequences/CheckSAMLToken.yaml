@@ -52,6 +52,75 @@ comment: Checks if the session is already SAML authenticated and if not computes
     ↓Element [steps.XMLElementStep-1605960081289]: 
       nodeName: SAML
       nodeText: NoToken
+    ↓ResolveSPEntityID [steps.ElementStep-1797418873951]: 
+      comment: Select the explicit SP EntityID or the configured symbol for the calling hostname.
+      expression: |
+        '// Keep explicit SAMLEntityId (including its configured symbol default) authoritative.
+        var entityIdError = "";
+        var resolvedSPEntityID = "";
+        function resolveSPEntityID(entityID, callingURL, readSymbol) {
+            var explicitID = entityID == null ? "" : String(entityID).trim();
+            if (explicitID !== "") {
+                return explicitID;
+            }
+            var uri;
+            var host;
+            try {
+                uri = new java.net.URI(callingURL == null ? "" : String(callingURL).trim());
+                var scheme = uri.getScheme();
+                host = uri.getHost();
+                if (scheme == null || !/^(https?)$/i.test(String(scheme)) ||
+                    host == null || String(host) === "" || uri.getRawUserInfo() != null) {
+                    throw new Error("invalid URL");
+                }
+                host = String(host).toLowerCase();
+                if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host)) {
+                    throw new Error("invalid hostname");
+                }
+            } catch (e) {
+                throw new Error("CallingApplicationURL must be an absolute HTTP(S) URL with a valid hostname and no user information.");
+            }
+            var symbolName = "lib_SAML.SPEntityID." + host;
+            var value;
+            try {
+                value = readSymbol(symbolName);
+            } catch (e) {
+                throw new Error("Missing SAML EntityID symbol: " + symbolName);
+            }
+            value = value == null ? "" : String(value).trim();
+            if (value === "") {
+                throw new Error("Missing or empty SAML EntityID symbol: " + symbolName);
+            }
+            return value;
+        }
+        try {
+            resolvedSPEntityID = resolveSPEntityID(SAMLEntityId, CallingApplicationURL, function(name) {
+                return com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager.symbolsGetValue(name);
+            });
+        } catch (e) {
+            entityIdError = String(e.message || e);
+        }
+        resolvedSPEntityID;'
+      nodeName: ResolvedSPEntityID
+      output: false
+    ↓IfEntityIDError [steps.IfThenElseStep-1797418874005]: 
+      condition: entityIdError !== ""
+      ↓Then [steps.ThenStep-1797418874012]: 
+        ↓ConfigurationError [steps.XMLErrorStep-1797418874014]: 
+          code: 
+            - xmlizable: 
+              - ↑classname: com.twinsoft.convertigo.beans.steps.SmartType
+              - SmartType: 
+                - ↑mode: PLAIN
+                - →→: 101
+          message: 
+            - xmlizable: 
+              - ↑classname: com.twinsoft.convertigo.beans.steps.SmartType
+              - SmartType: 
+                - ↑mode: JS
+                - →→: entityIdError
+        ↓Stop [steps.ReturnStep-1797418874018]: 
+      ↓Else [steps.ElseStep-1797418874020]: 
     ↓Call_Sequence [steps.SequenceStep-1606035182636]: 
       sourceSequence: lib_SAML.GenerateAuthnRequest
       ↓IDPEntityID [variables.StepVariable-1606035574472]: 
@@ -60,9 +129,9 @@ comment: Checks if the session is already SAML authenticated and if not computes
             - ↑classname: com.twinsoft.convertigo.beans.common.XMLVector
             - com.twinsoft.convertigo.beans.common.XMLVector: 
               - java.lang.String: 
-                - ↑value: 1606035377079
+                - ↑value: 1797418873951
               - java.lang.String: 
-                - ↑value: ./SAMLEntityId/text()
+                - ↑value: ./text()
     ↓Concat [steps.XMLConcatStep-1606035211312]: 
       nodeName: SAMLIdpServiceURL
       separator: 
@@ -136,7 +205,7 @@ comment: Checks if the session is already SAML authenticated and if not computes
   comment: The IDP service URL
   value: ${lib_SAML.IdpSSOServiceURL}
 ↓SAMLEntityId [variables.RequestableVariable-1606034970652]: 
-  comment: Our SP identity ID
-  value: ${lib_SAML.SPEntityID}
+  comment: Explicit/default SP EntityID. When empty, resolve lib_SAML.SPEntityID.<hostname> from CallingApplicationURL.
+  value: ${lib_SAML.SPEntityID=}
 ↓CallingApplicationURL [variables.RequestableVariable-1606138900340]: 
   comment: The URL we should redirect to when Auth is completed
