@@ -10,19 +10,19 @@
     |lib_SAML.cert				| No | The X.509 certificate used to sign AuthnRequests. Accepts PEM or Base64, multiline or single-line, with actual, escaped, or XML-encoded line breaks. |
     |lib_SAML.key.secret 		| No | The matching PKCS#8 RSA private key. Accepts PEM or Base64, multiline or single-line, with actual, escaped, or XML-encoded line breaks. |
     |lib_SAML.IdpSSOServiceURL  | Yes | The Idp''s Service URL  |
-    |lib_SAML.SPEntityID | No | Default SP EntityID configured in the SAML IdP. When empty, select a hostname-specific symbol. |
-    |lib_SAML.SPEntityID.<hostname> | Conditional | SP EntityID for the full lowercase hostname extracted from CallingApplicationURL, without scheme, port or path. Required when the default EntityID is empty. |
+    |lib_SAML.SPEntityID | Conditional | Default SP EntityID configured in the SAML IdP. When empty, select a hostname-specific symbol. |
+    |lib_SAML.SPEntityID.`<hostname>` | Conditional | SP EntityID associated with the calling application''s hostname (e.g. host1.example.org), in lowercase, without scheme, port or path. Required when the default EntityID is empty. |
     |lib_SAML.NameIDFormat      | No | The SAML NameIDPolicy format requested from the IDP. Defaults to urn:oasis:names:tc:SAML:2.0:nameid-format:transient. |
     
     ## Configuring
     
     Configure **lib_SAML.IdpSSOServiceURL** and either a default **lib_SAML.SPEntityID** or hostname-specific EntityIDs.
     
-    For multiple public hosts, leave **lib_SAML.SPEntityID** empty and define symbols such as **lib_SAML.SPEntityID.pobi2.example.org** and **lib_SAML.SPEntityID.pobi14.example.org** in the administration console. Each value must exactly match the SP EntityID registered at the IdP. These dynamically read symbols must be created explicitly; they are not automatically discovered as static project references.
+    For multiple public hosts, leave **lib_SAML.SPEntityID** empty and define symbols such as **lib_SAML.SPEntityID.host1.example.org** and **lib_SAML.SPEntityID.host2.example.org** in the administration console. Each value must exactly match the SP EntityID registered at the IdP. These dynamically read symbols must be created explicitly; they are not automatically discovered as static project references.
     
-    CheckSAMLToken keeps a nonempty SAMLEntityId input (whose default is the main symbol) authoritative. Otherwise it parses CallingApplicationURL as an absolute HTTP(S) URL, extracts its lowercase hostname, and reads only the matching symbol. Missing/empty symbols or invalid URLs return an explicit error and do not generate an AuthnRequest. Existing authenticated SAML sessions are unchanged.
+    When **lib_SAML.SPEntityID** is nonempty, its value takes precedence over hostname-specific symbols. Otherwise, the hostname is automatically determined from the calling application, and the SP EntityID is read from the corresponding symbol. For example, host1.example.org uses **lib_SAML.SPEntityID.host1.example.org**. If the hostname cannot be determined or the corresponding symbol is missing or empty, authentication cannot be started. Existing authenticated SAML sessions are unchanged.
     
-    Each EntityID must have its correct public ACS return URL registered at index 0 at the IdP. CallingApplicationURL remains the RelayState destination, typically closeWindow.html; it is not the ACS URL.
+    Each EntityID must have its correct public ACS return URL registered at index 0 at the IdP.
     
     ## Signing AuthnRequest
     If you need to Sign your SAML AuthnRequest, provide a certificate and its matching PKCS#8 RSA private key through the symbols defined above.
@@ -50,7 +50,7 @@
     Not configuring the **lib_SAML.cert** and **lib_SAML.key.secret** symbols will result in issuing unsigned AuthnRequests.
     '
   corsOrigin: =Origin
-  version: 3.1.5
+  version: 3.1.6
   ↓void [connectors.SqlConnector]: 🗏 connectors/void.yaml
   ↓Authentiticate [sequences.GenericSequence]: 🗏 sequences/Authentiticate.yaml
   ↓CheckSAMLToken [sequences.GenericSequence]: 🗏 sequences/CheckSAMLToken.yaml
